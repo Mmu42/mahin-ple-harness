@@ -847,7 +847,7 @@ class Agent:
         {"role": "user", "content": self.session.instruction},
     ]
     # head: the text of an answer cut off at the output limit
-    nudges, head = 0, ""
+    nudges, head, tool_calls_done = 0, "", 0
     while True:
       left = self.session.time_left()
       if left is not None and left < self.finish_margin:
@@ -884,18 +884,31 @@ class Agent:
               ),
           })
           continue
-        if visible(reply.text) or nudges >= 2:
+        if tool_calls_done > 0 and (visible(reply.text) or nudges >= 4):
           return text or self.session.final_message
-        nudges += 1  # only consecutive empty turns end the run
-        self.messages.append({
-            "role": "user",
-            "content": (
-                "Continue the task; when it is done, answer with "
-                "your summary of the deliverables."
-            ),
-        })
+        if nudges >= 5:
+          return text or self.session.final_message
+        nudges += 1  # only consecutive non-tool turns end the run
+        if not hasattr(self, "_saved_effort"):
+          self._saved_effort = dict(self.effort)
+        if nudges >= 2 and self.effort:
+          self.effort = {}  # circuit breaker: disable reasoning temporarily to break loop
+        msg = (
+            "STOP. You responded in plain text without calling ANY tools. "
+            "Chat text is NOT graded — only real files written inside the container are graded. "
+            "Do NOT write code in chat. Immediately call the bash tool with: ls -la"
+            if visible(reply.text) else
+            "Your previous turn used all output tokens on reasoning without calling a tool. "
+            "Think VERY briefly (under 150 words) and IMMEDIATELY call the bash tool "
+            "(for example: ls -la) to inspect the workspace and make progress."
+        )
+        self.messages.append({"role": "user", "content": msg})
         continue
+      if hasattr(self, "_saved_effort"):
+        self.effort = dict(self._saved_effort)
+        del self._saved_effort
       nudges, head = 0, ""
+      tool_calls_done += len(reply.calls)
       for call, args in zip(reply.calls.values(), arguments):
         result = (
             await self.run_tool(call["name"], args)
