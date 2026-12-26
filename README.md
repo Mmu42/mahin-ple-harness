@@ -1,47 +1,49 @@
-# local-model: the custom harness on a model you serve (local runs only)
+# PLE Agent Harness v4 — Guarded Execution & Verification
 
-Runs the reference harness from [`custom-openai`](../custom-openai/) (`serve.py`
-and `taskbridge.py`) against `gpt-oss-120b` served from your own GPUs, so you
-can try your own model on the dev set. It is for local runs only: the
-competition accepts only `google-cloud/<id>` models, so `kit check` never
-reports this entry ready to submit. The helper configs in `host/` run on your
-GPU host, not inside the serve container.
+Solo entry for **Google - Agent Harness on Physical-Engineering's Last Exam (PLE)**.
 
-| File | Purpose |
-|---|---|
-| `submission.yaml` | Configures `model_api: openai-compatible/gpt-oss-120b`, placeholder `model_base_url: https://llm.example.org/v1`, and token limits tuned for `gpt-oss`'s 131,072-token context window |
-| `local.env.example` | A template for the `local.env` your local runs pass with `--env-file` (`MODEL_API_KEY`); keep the filled-in copy outside your entry |
-| `host/Caddyfile` | Caddy auth gate: forwards `/v1/...` requests bearing `MODEL_API_KEY` to the local model server and returns `401` to everything else |
-| `host/cloudflared.yml` | Cloudflare Tunnel configuration for a gate on another machine behind NAT |
+- **Kaggle Writeup:** https://www.kaggle.com/competitions/physical-engineerings-last-exam/writeups/new-writeup-1798129368589
+- **Stage 2 Target Model:** `google-cloud/gemini-3.8-flash` (`MAX_OUTPUT_TOKENS: 32000`, `COMPACT_AT_TOKENS: 150000`, `REASONING_EFFORT: high`)
+- **License:** Apache-2.0
 
-## Setup steps
+[figures/fig1_architecture.png]
 
-Copy this folder into a standalone Git repository outside this clone (see [Quick start](../../README.md#quick-start)):
+## Architecture Guardrails (`serve.py`)
 
-1. Start your model server and auth gate:
+Four sequential, model-agnostic guardrails operate on OpenAI-compatible message/tool-call transcripts and workspace side effects with zero extra LLM judge calls inside the harness:
 
-   ```bash
-   # Terminal 1: start vLLM on localhost
-   vllm serve openai/gpt-oss-120b --served-model-name gpt-oss-120b --host 127.0.0.1 --port 8000 \
-     --enable-auto-tool-choice --tool-call-parser openai --reasoning-parser openai_gptoss
-   ```
+1. **Reasoning Circuit Breaker (`v1`):** Detects repeated empty thinking overflows and pivots budget immediately (`53%` traffic reduction on `data-hall-mep-routing`: `3.08 MB → 1.45 MB`).
+2. **Zero-Tool-Call Gate (`v2`):** Blocks premature chat-only code finishes with zero tool invocations, enforcing real execution inside the container.
+3. **File-Write Gate (`writes_done > 0`):** Tracks real file-writing operations so exploratory reads alone (`ls -l`) cannot satisfy completion.
+4. **Verify-Before-Finish Gate (`v3 → v4`):** Intercepts the first finish attempt and prompts bash verification checks on produced workspace files.
 
-   ```bash
-   # Terminal 2 (inside your copied entry directory): generate the key, save it for --env-file, start Caddy
-   export MODEL_API_KEY=$(openssl rand -hex 24)
-   echo "MODEL_API_KEY=$MODEL_API_KEY" >> <competition repository>/local.env
-   caddy run --config host/Caddyfile
-   ```
+## Controlled Ablations (`data-hall-mep-routing`, `qwen3:4b`, GTX 1660)
 
-2. Validate and run the dev set from the root of the competition repository, pointing the run at the gate:
+| Variant | Run ID | Steps | Exec | Writes | Bytes Down | Time | Artifact | Score |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- | ---: |
+| `v0-baseline` | `20261225-000125` | 0 | 0 | 0 | 3.08 MB | 259 s | `REFUSED` | 0.000 |
+| `v1-circuit-breaker` | `20261225-001115` | 2 | 0 | 1 | 1.45 MB | 133 s | `REFUSED` | 0.000 |
+| `v2-zero-tool-gate` | `20261225-001639` | 4 | 1 | 3 | 2.02 MB | 209 s | `OK (1 file)` | 0.000 |
+| `v3-verify-gate` | `20261225-002928` | 3 | 1 | 2 | 3.09 MB | 265 s | `REFUSED` | 0.000 |
+| `v4-mep` | `20261226-164221` | 5 | 2 | 3 | 4.02 MB | 404 s | `OK (1 file)` | 0.000 |
 
-   ```bash
-   uv run python -m kit check ../my-harness --env-file local.env --model-base-url http://localhost:8090/v1
-   uv run python eval/run.py ../my-harness --env-file local.env --model-base-url http://localhost:8090/v1
-   ```
+## Cross-Discipline `v4` Evaluation (`qwen3:4b`, 1 deterministic task per discipline)
 
-See [`docs/local-models.md`](../../docs/local-models.md) for SGLang,
-`llama.cpp`, and Ollama setups, and for a model server on another machine. To
-use a different model, set the name after `openai-compatible/` to match
-`/v1/models` and adjust `MAX_OUTPUT_TOKENS` and `COMPACT_AT_TOKENS` for its
-context window.
+| Discipline | Task | Steps | Exec | Writes | Bytes Down | Time | Artifact | Workspace |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
+| Mechanical | `data-hall-mep-routing` | 5 | 2 | 3 | 4.02 MB | 404 s | `OK (1 file)` | Usable deliverable |
+| Structural | `wind-diaphragm-shear` | 3 | 0 | 0 | 4.06 MB | 443 s | `empty` | 65 files (3.87 MB) |
+| Electrical | `mv-conveyance-study` | 6 | 3 | 1 | 7.31 MB | 716 s | `empty` | 89 files (26.6 MB) |
+| Civil | `frame-extension-method` | 5 | 2 | 1 | 4.90 MB | 439 s | `empty` | 55 files (23.4 MB) |
+
+`uv run python -m kit artifacts ~/my-harness` passes packaging checks (`1 of 29 dev tasks usable`; 3 empty; 25 missing due to XetHub download timeouts).
+
+## Repository Layout
+
+- `submission.yaml` — Stage 2 configuration (`google-cloud/gemini-3.8-flash`)
+- `serve.py` — Guarded harness control loop (v4)
+- `taskbridge.py` — Container bridge from `google-research/ple`
+- `requirements.txt` — Minimal runtime dependencies
+- `artifacts/` — Packed dev evaluation artifacts and trajectories
+- `figures/` — Architecture diagram, ablation cost plot, and failure breakdown
+- `LICENSE` — Apache-2.0
