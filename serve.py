@@ -847,7 +847,7 @@ class Agent:
         {"role": "user", "content": self.session.instruction},
     ]
     # head: the text of an answer cut off at the output limit
-    nudges, head, tool_calls_done = 0, "", 0
+    nudges, head, tool_calls_done, writes_done, verified_once = 0, "", 0, 0, False
     while True:
       left = self.session.time_left()
       if left is not None and left < self.finish_margin:
@@ -884,8 +884,32 @@ class Agent:
               ),
           })
           continue
-        if tool_calls_done > 0 and (visible(reply.text) or nudges >= 4):
+        if writes_done > 0 and (visible(reply.text) or nudges >= 4):
+          if not verified_once:
+            verified_once = True
+            nudges = 0
+            self.messages.append({
+                "role": "user",
+                "content": (
+                    "WAIT - before finalizing, run a quick verification in bash: "
+                    "(1) execute any script you wrote (e.g. python3 output/solution.py) and fix errors, "
+                    "(2) verify required output files exist and are non-empty. "
+                    "Only after checking with bash, write your final summary."
+                ),
+            })
+            continue
           return text or self.session.final_message
+        if tool_calls_done > 0 and writes_done == 0 and nudges < 4:
+          nudges += 1
+          self.messages.append({
+              "role": "user",
+              "content": (
+                  "STOP. You inspected the folder but have NOT written any deliverable file yet. "
+                  "Do NOT put code or tutorials in chat — chat text is NOT graded. "
+                  "Immediately call write_file (or bash) to create the required output file inside the container."
+              ),
+          })
+          continue
         if nudges >= 5:
           return text or self.session.final_message
         nudges += 1  # only consecutive non-tool turns end the run
@@ -909,6 +933,16 @@ class Agent:
         del self._saved_effort
       nudges, head = 0, ""
       tool_calls_done += len(reply.calls)
+      for _c, _a in zip(reply.calls.values(), arguments):
+        if not isinstance(_a, dict):
+          continue
+        _name = _c.get("name", "")
+        _cmd = str(_a.get("command", ""))
+        if _name == "write_file" or (
+            _name in ("bash", "exec")
+            and any(k in _cmd for k in (">", "tee ", "cat <<", "cp ", "mv ", "open("))
+        ):
+          writes_done += 1
       for call, args in zip(reply.calls.values(), arguments):
         result = (
             await self.run_tool(call["name"], args)
