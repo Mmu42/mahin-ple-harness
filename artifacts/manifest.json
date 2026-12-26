@@ -1,7 +1,7 @@
 {
   "format": 1,
   "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
-  "created": "2026-12-26T10:49:53Z",
+  "created": "2026-12-26T11:44:39Z",
   "harness": {
     "name": "mahin-ple-harness",
     "model_api": "openai-compatible/qwen3:4b",
@@ -17,21 +17,57 @@
       "submission.yaml": "100644 28d98f4718f011dc2b42656c8e1ec4ed29631f01",
       "taskbridge.py": "100644 26cc3d6cf8dbcaed859731ce9a6881f4ca8bfe40"
     },
-    "commit": "97011c161156418d509af0b63db98e5364ae3f66",
-    "dirty": true
+    "commit": "fdda25963708c336b9114bed3d23e63eca883b4e",
+    "dirty": false
   },
   "tasks": {
     "data-hall-mep-routing": {
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
       "run": "mahin-ple-harness-20261226-164221",
       "trial": "data-hall-mep-routing__bXJbaBL",
       "ended": "ok",
       "reward": 0.0,
       "tree": "4dbecd031f489cee0aea946887657aa309253a0d214f0842b96d7dfadcde276a",
-      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
       "files": {
         "app/files/dc_model__hall_seed000_d000__mep_routing/output/solution.py": "68fd7eb391ae3c24a43efae6d664771f22344eb6"
       },
       "final_message": "f299b341f163f3b7a84111473ef085b9193812f3",
+      "deleted": [],
+      "skipped": []
+    },
+    "wind-diaphragm-shear": {
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+      "run": "mahin-ple-harness-20261226-170719",
+      "trial": "wind-diaphragm-shear__LtW6gz7",
+      "ended": "ok",
+      "reward": 0.0,
+      "tree": "4dbecd031f489cee0aea946887657aa309253a0d214f0842b96d7dfadcde276a",
+      "files": {},
+      "final_message": "9a99a4ecedf8f07d79d5660ff4a53e2983aebc54",
+      "deleted": [],
+      "skipped": []
+    },
+    "mv-conveyance-study": {
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+      "run": "mahin-ple-harness-20261226-172147",
+      "trial": "mv-conveyance-study__mKL7C9D",
+      "ended": "ok",
+      "reward": 0.0,
+      "tree": "4dbecd031f489cee0aea946887657aa309253a0d214f0842b96d7dfadcde276a",
+      "files": {},
+      "final_message": "6d8aaf0c04bbbabe1557ad003e1538cdf030cb9e",
+      "deleted": [],
+      "skipped": []
+    },
+    "frame-extension-method": {
+      "run": "mahin-ple-harness-20261226-173452",
+      "trial": "frame-extension-method__ckWZJDE",
+      "ended": "ok",
+      "reward": 0.0,
+      "tree": "4dbecd031f489cee0aea946887657aa309253a0d214f0842b96d7dfadcde276a",
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+      "files": {},
+      "final_message": "6dd6283a6d4d2a5e4f3dd7683df72af7c54de557",
       "deleted": [],
       "skipped": []
     }

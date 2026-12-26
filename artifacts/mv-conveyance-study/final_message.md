@@ -1,0 +1,1 @@
+The deliverable files are: `/filesystem/final_batch4__electrical_task12_conveyance_study__blind/submission.zip`
